@@ -6,6 +6,8 @@
 
 2 — Flutter client: use official Flutter tooling to scaffold Windows and iOS, API client, navigation, responsive dashboard, operations, accounts and goals with same API semantics. Analyze/tests, Windows build, iOS simulator/real device test on macOS. No claim of successful build without logs.
 
+The v0.3 Windows dashboard reads the local ledger, account balances, monthly activity and category totals. The desktop release was built and opened against a synthetic FastAPI database. Native entry forms, search, goals and device verification on macOS remain milestones for the client.
+
 3 — Secure cloud foundation: PostgreSQL + migrations, authentication, user isolation tests, TLS and secure secret handling, backup/recovery drill, threat model. Owner reviews and authorizes Azure deployment and cost. No real bank data before this gate.
 
 4 — Planning and AI: subscriptions, budgets, scenarios, deterministic calculations, read-only AI tools and confirmation for proposed writes. Add opt-in API provider, limits and redaction. Tests against false arithmetic and injected instructions.
