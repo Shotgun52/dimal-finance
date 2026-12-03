@@ -1,0 +1,11 @@
+{
+  "name": "dimal-finance",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0"
+  }
+}
