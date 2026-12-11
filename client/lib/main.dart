@@ -1,14 +1,34 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'dart:io';
+import 'dart:convert';
+
+import 'editor.dart';
+
 import 'ledger.dart';
 import 'design.dart';
 import 'overview.dart';
 
-void main() => runApp(const FinanceApp());
+File? preferences;
+void main(List<String> args) {
+  final demo = args.where((a) => a.startsWith('--demo-port=')).firstOrNull;
+  if (demo != null) {
+    apiPort = int.parse(demo.split('=').last);
+    demoMode = true;
+  }
+  final dir = Platform.environment['LOCALAPPDATA'];
+  if (dir != null) preferences = File('$dir/DimalFinance/preferences.json');
+  runApp(const FinanceApp());
+}
 
 class FinanceApp extends StatefulWidget {
-  const FinanceApp({super.key, this.load = fetchLedger});
+  const FinanceApp({
+    super.key,
+    this.load = fetchLedger,
+    this.send = requestLedger,
+  });
   final Future<Ledger> Function() load;
+  final Future<Json> Function(String, String, [Json?]) send;
   @override
   State<FinanceApp> createState() => _FinanceAppState();
 }
@@ -20,7 +40,34 @@ class _FinanceAppState extends State<FinanceApp> {
   @override
   void initState() {
     super.initState();
+    try {
+      final p = jsonDecode(preferences!.readAsStringSync());
+      dark = p['dark'] == true;
+      ru = p['ru'] == true;
+    } catch (_) {}
     snapshot = widget.load();
+  }
+
+  void settings(bool language) {
+    setState(() {
+      if (language) {
+        ru = !ru;
+      } else {
+        dark = !dark;
+      }
+    });
+    final file = preferences;
+    if (file != null) {
+      try {
+        file.parent.createSync(recursive: true);
+        file.writeAsStringSync(
+          jsonEncode({'ru': ru, 'dark': dark}),
+          flush: true,
+        );
+      } on FileSystemException {
+        /* The choices still apply to this session. */
+      }
+    }
   }
 
   void refresh() {
@@ -75,12 +122,39 @@ class _FinanceAppState extends State<FinanceApp> {
                           children: [
                             const Padding(
                               padding: EdgeInsets.fromLTRB(20, 32, 12, 32),
-                              child: Text(
-                                'Dimal Finance',
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                              child: Row(
+                                children: [
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: mint,
+                                      borderRadius: BorderRadius.all(
+                                        Radius.circular(10),
+                                      ),
+                                    ),
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      child: Text(
+                                        'D',
+                                        style: TextStyle(
+                                          color: ink,
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 21,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(width: 10),
+                                  Text(
+                                    'Dimal Finance',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             for (int i = 0; i < 3; i++)
@@ -103,6 +177,21 @@ class _FinanceAppState extends State<FinanceApp> {
                                   onTap: () => setState(() => section = i),
                                 ),
                               ),
+                            const Spacer(),
+                            Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Text(
+                                ru
+                                    ? 'Локальный журнал · v0.4'
+                                    : 'Local ledger · v0.4',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -127,12 +216,12 @@ class _FinanceAppState extends State<FinanceApp> {
                                 ),
                               ),
                               TextButton(
-                                onPressed: () => setState(() => ru = !ru),
+                                onPressed: () => settings(true),
                                 child: Text(ru ? 'English' : 'Русский'),
                               ),
                               IconButton(
                                 tooltip: ru ? 'Сменить тему' : 'Change theme',
-                                onPressed: () => setState(() => dark = !dark),
+                                onPressed: () => settings(false),
                                 icon: Icon(
                                   dark
                                       ? Icons.light_mode_outlined
@@ -186,6 +275,29 @@ class _FinanceAppState extends State<FinanceApp> {
                                 );
                               }
                               final data = s.data!;
+                              Future<void> edit({
+                                Wallet? wallet,
+                                Posting? entry,
+                                bool account = false,
+                              }) async {
+                                final saved = await showDialog<bool>(
+                                  context: context,
+                                  barrierDismissible: false,
+                                  builder: (_) => LedgerEditor(
+                                    data: data,
+                                    ru: ru,
+                                    account:
+                                        account ||
+                                        wallet != null ||
+                                        data.accounts.isEmpty,
+                                    wallet: wallet,
+                                    entry: entry,
+                                    send: widget.send,
+                                  ),
+                                );
+                                if (saved == true && mounted) refresh();
+                              }
+
                               return SingleChildScrollView(
                                 key: PageStorageKey(section),
                                 padding: EdgeInsets.fromLTRB(
@@ -197,12 +309,68 @@ class _FinanceAppState extends State<FinanceApp> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                    if (demoMode)
+                                      Chip(
+                                        avatar: const Icon(
+                                          Icons.science_outlined,
+                                        ),
+                                        label: Text(
+                                          ru
+                                              ? 'Демонстрационные данные'
+                                              : 'Demonstration data',
+                                        ),
+                                      ),
                                     Padding(
                                       padding: const EdgeInsets.only(
-                                        bottom: 14,
+                                        bottom: 16,
                                       ),
-                                      child: Text(
-                                        '${ru ? 'Отчётный месяц' : 'Reporting month'}  ·  ${data.month}',
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '${ru ? 'Отчётный месяц' : 'Reporting month'}  ·  ${data.month}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          if (desktop)
+                                            FilledButton.icon(
+                                              onPressed: () =>
+                                                  edit(account: section == 1),
+                                              icon: const Icon(Icons.add),
+                                              label: Text(
+                                                section == 1 ||
+                                                        data.accounts.isEmpty
+                                                    ? (ru
+                                                          ? 'Добавить счёт'
+                                                          : 'Add account')
+                                                    : (ru
+                                                          ? 'Новая операция'
+                                                          : 'New transaction'),
+                                              ),
+                                            )
+                                          else
+                                            FilledButton(
+                                              onPressed: () =>
+                                                  edit(account: section == 1),
+                                              child: Text(
+                                                section == 1 ||
+                                                        data.accounts.isEmpty
+                                                    ? (ru
+                                                          ? 'Добавить счёт'
+                                                          : 'Add account')
+                                                    : (ru
+                                                          ? 'Новая операция'
+                                                          : 'New transaction'),
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                     AnimatedSwitcher(
@@ -214,6 +382,8 @@ class _FinanceAppState extends State<FinanceApp> {
                                         data: data,
                                         ru: ru,
                                         section: section,
+                                        onWallet: (w) => edit(wallet: w),
+                                        onEntry: (e) => edit(entry: e),
                                       ),
                                     ),
                                   ],

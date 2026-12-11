@@ -1,9 +1,51 @@
-# Dimal Finance для Windows
+# Dimal Finance — Flutter client
 
-Клиент отображает данные локального FastAPI в EUR. Запусти сервер по инструкции в корневом README, затем выполни `flutter run -d windows` в этом каталоге. При недоступном API приложение показывает сообщение с кнопкой повторной загрузки.
+Native client for the local Dimal Finance API. It reads and writes the same ledger as the web
+dashboard over `http://127.0.0.1:8000`; all monetary values remain integer EUR cents.
 
-Данные приходят из `GET /api/state`. Текущий баланс включает все операции, а доходы, расходы и категории относятся к месяцу, выбранному сервером по календарю Вильнюса. Для другого локального порта можно собрать клиент с параметром `--dart-define=DIMAL_PORT=8001`.
+## Run
 
-Проверки выполняются командами `flutter analyze` и `flutter test`. Для Release используй `flutter build windows`. При ошибке кодировки пути запусти `build-windows.ps1`. Дистрибутив находится в `build/windows/x64/runner/Release`.
+Start the API first (see the root [README](../README.md)), then, from this directory:
 
-Каталог `ios` содержит проект для будущей проверки на macOS.
+```powershell
+flutter pub get
+flutter run -d windows
+```
+
+If the API is unavailable, the client shows an error state with a retry action.
+
+`GET /api/state` supplies current balances and reporting-month analytics; writes go through the
+validated API routes with optimistic `revision` checks. The reporting month is determined by the
+server using the Europe/Vilnius calendar. To target a different local port, build or run with
+`--dart-define=DIMAL_PORT=8001`.
+
+## Build
+
+```powershell
+flutter build windows
+```
+
+If the toolchain mishandles a non-ASCII project path, run the staging script from the repository
+root instead:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File client/build-windows.ps1
+```
+
+The release package is `build/windows/x64/runner/Release/`; distribute the whole folder.
+
+## Demo mode
+
+From the repository root, `python -m backend.demo` starts a disposable synthetic ledger and
+launches the release client with `--demo-port`. Demo and normal databases are separated by an
+`X-Dimal-Mode` guard, which is a configuration safeguard rather than authentication.
+
+## Checks
+
+```powershell
+flutter analyze
+flutter test
+```
+
+The `ios/` directory contains the scaffolded iOS project; building and verifying it requires
+macOS/Xcode and has not been performed yet.

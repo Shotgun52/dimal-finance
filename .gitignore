@@ -1,12 +1,51 @@
+# Python
 .venv/
+venv/
 __pycache__/
+*.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+pytest_tmp/
+tmp/
+
+# Node.js and browser tests
 node_modules/
 playwright-report/
 test-results/
+
+# Local financial data: never commit real ledgers or exports
 data/
-.env
+backups/
+exports/
+*.sqlite
 *.sqlite3
 *.sqlite3-*
+*.db
+*.db-*
+*.csv
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+
+# Editors, local agent settings, and operating systems
+.claude/settings.local.json
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Backup and merge artifacts
+*.bak
+*.orig

@@ -22,22 +22,28 @@ String money(BigInt amount, bool ru) {
 }
 
 class Wallet {
+  final String? openingDay;
   final int id;
   final String name;
   final BigInt balance;
   Wallet(Json row)
-    : id = row['id'],
+    : openingDay = row['opening_day'],
+      id = row['id'],
       name = row['name'],
       balance = cents(row['balance_cents']);
 }
 
 class Posting {
+  final int? id;
+  final int revision;
   final int account;
   final int? target;
   final String kind, day, category, note;
   final BigInt amount;
   Posting(Json row)
-    : account = row['account_id'],
+    : id = row['id'],
+      revision = row['revision'] ?? 1,
+      account = row['account_id'],
       target = row['target_id'],
       kind = row['kind'],
       day = row['day'],
@@ -47,13 +53,20 @@ class Posting {
 }
 
 class Ledger {
+  final String? today;
+  final Map<String, List<String>> options;
   final BigInt balance, income, expense;
   final String month;
   final List<Wallet> accounts;
   final List<Posting> entries;
   final Map<String, BigInt> categories;
   Ledger(Json data)
-    : balance = cents(data['balance_cents']),
+    : today = data['today'],
+      options = {
+        for (final e in ((data['category_options'] ?? {}) as Map).entries)
+          e.key: List<String>.from(e.value),
+      },
+      balance = cents(data['balance_cents']),
       income = cents(data['income_cents']),
       expense = cents(data['expense_cents']),
       month = data['month'],
@@ -74,22 +87,31 @@ class Ledger {
   }
 }
 
-Future<Ledger> fetchLedger() async {
-  const port = int.fromEnvironment('DIMAL_PORT', defaultValue: 8000);
+int apiPort = const int.fromEnvironment('DIMAL_PORT', defaultValue: 8000);
+bool demoMode = false;
+Future<Ledger> fetchLedger() async =>
+    Ledger(await requestLedger('GET', '/api/state'));
+Future<Json> requestLedger(String method, String path, [Json? body]) async {
   final client = HttpClient();
   client.findProxy = (_) => 'DIRECT';
   client.connectionTimeout = const Duration(seconds: 4);
   try {
-    Future<Ledger> read() async {
-      final req = await client.getUrl(
-        Uri.http('127.0.0.1:$port', '/api/state'),
+    Future<Json> read() async {
+      final req = await client.openUrl(
+        method,
+        Uri.parse('http://127.0.0.1:$apiPort$path'),
       );
       req.followRedirects = false;
+      req.headers.set('X-Dimal-Mode', demoMode ? 'demo' : 'normal');
+      if (body != null) {
+        req.headers.contentType = ContentType.json;
+        req.write(jsonEncode(body));
+      }
       final response = await req.close();
-      if (response.statusCode != 200) throw const HttpException('Unavailable');
-      return Ledger(
-        jsonDecode(await response.transform(utf8.decoder).join()) as Json,
-      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException(response.statusCode.toString());
+      }
+      return jsonDecode(await response.transform(utf8.decoder).join()) as Json;
     }
 
     return await read().timeout(const Duration(seconds: 10));

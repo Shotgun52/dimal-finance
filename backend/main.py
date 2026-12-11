@@ -41,6 +41,34 @@ def local_today():
     return datetime.now(VILNIUS).date()
 
 
+def load_local_env(path=ROOT / '.env'):
+    """Load optional local KEY=VALUE settings without overriding the environment.
+
+    The file is git-ignored. Only plain assignments are supported, which keeps
+    the local prototype free of a third-party dotenv dependency. Returns the
+    names of the applied variables, never their values.
+    """
+    if not path.is_file():
+        return []
+    loaded = []
+    for line in path.read_text(encoding='utf-8').splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, _, value = line.partition('=')
+        key = key.strip()
+        if not key or not key.replace('_', '').isalnum() or key in os.environ:
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            value = value[1:-1]
+        else:
+            value = value.split(' #', 1)[0].strip()
+        os.environ[key] = value
+        loaded.append(key)
+    return loaded
+
+
 def iso_day(value):
     if type(value) is date:
         return value
@@ -246,7 +274,8 @@ VOIDED_ENTRIES = '''(
     FROM entry_history WHERE action='void'
 )''' % ', '.join(f"json_extract(before_json, '$.{field}') AS {field}" for field in (*ENTRY_FIELDS, 'revision'))
 
-def create_app(db_path=None):
+def create_app(db_path=None, *, demo=False):
+    load_local_env()
     path = Path(db_path or os.environ.get('DIMAL_DB', ROOT / 'data' / 'finance.sqlite3'))
     path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -265,7 +294,7 @@ def create_app(db_path=None):
 
     with db() as c:
         migrate(c)
-    app=FastAPI(title='Dimal Finance',version='0.2.0',docs_url='/api/docs',redoc_url=None,openapi_url='/api/openapi.json')
+    app=FastAPI(title='Dimal Finance',version='0.4.0',docs_url='/api/docs',redoc_url=None,openapi_url='/api/openapi.json')
     app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','[::1]','testserver'])
 
     @app.exception_handler(RequestValidationError)
@@ -282,6 +311,9 @@ def create_app(db_path=None):
 
     @app.middleware('http')
     async def local_guard(request:Request,call_next):
+        mode = request.headers.get('x-dimal-mode')
+        if mode and mode != ('demo' if demo else 'normal'):
+            return JSONResponse({'detail':'Database mode mismatch'},status_code=409)
         if request.method not in ('GET','HEAD','OPTIONS'):
             origin=request.headers.get('origin')
             if origin and origin != str(request.base_url).rstrip('/'):
@@ -327,6 +359,16 @@ def create_app(db_path=None):
             'categories': {category: api_cents(amount) for category, amount in categories.items()},
             'category_options': CATEGORIES,
         }
+
+    @app.put('/api/accounts/{id}/name')
+    def rename_account(id: RecordPath, account: Account):
+        try:
+            with db() as c:
+                if not c.execute('UPDATE accounts SET name=? WHERE id=?', (clean_name(account.name), id)).rowcount:
+                    raise HTTPException(404, 'Account not found')
+        except sqlite3.IntegrityError:
+            raise HTTPException(409, 'Account name already exists') from None
+        return {'ok': True}
 
     @app.post('/api/accounts', status_code=201)
     def add_account(account: Account):

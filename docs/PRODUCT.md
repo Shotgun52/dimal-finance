@@ -14,6 +14,14 @@ Dimal Finance is a personal, single-owner financial operating system, not a trad
 - Local JSON backup preview and restore to an empty ledger, with support for v0.1 exports.
 - Russian validation messages, keyboard-friendly dialogs, and responsive transaction details that keep both transfer accounts visible.
 
+## v0.4 scope (native Windows client)
+
+- Native account creation and renaming; income, expense and balanced transfer forms with exact EUR-cent validation, categories and local calendar dates.
+- Audited transaction corrections and voids with revision checks and confirmation; dashboard refresh after every successful write.
+- Case-insensitive search across account names, categories and notes within the reporting month, plus transaction-type filters.
+- Persistent Russian/English language and light/dark theme choices. A separately launched demo uses only a disposable synthetic ledger.
+- Account opening balances and opening dates remain immutable in the native client. Account deletion, voided-entry browsing and cross-month search are not included.
+
 ## Target scope
 - Search/filter, editing with audit trail, recurring transactions and subscriptions, budget limits, CSV import/export, reconciliation, financial calendar, cashflow forecasts with assumptions, accessible multilingual interface.
 - AI chat: ask about balances, expenses, affordability, savings goals; calculations via narrowly scoped validated tools; draft proposed transactions for explicit confirmation. Read-only default; no bank credentials in LLM context; explain provenance and uncertainty. AI provider API costs separately from ChatGPT subscription, optional.

@@ -17,6 +17,12 @@ On startup, a single migration advances SQLite `PRAGMA user_version` from 0 to 1
 
 `GET /api/export` reads a consistent snapshot in one transaction. JSON schema 2 declares EUR and includes active rows and correction history, with before and after snapshots. Restore accepts versions 1 and 2, validates account references, amount types, dates, and audit continuity, and is limited to 16 MiB. `POST /api/restore/preview` validates without writing. `POST /api/restore` revalidates and checks for an empty database inside the same transaction that inserts the backup. For larger backups, stop the app and copy the SQLite file.
 
+### Native Windows client
+
+The Flutter client uses the same loopback API and integer-cent models. It writes accounts and entries only through validated API routes, sends the current revision for corrections and voids, and reloads `/api/state` after a successful write. Search and type filtering operate on the reporting-month entries returned by that endpoint. Theme and language are stored in `%LOCALAPPDATA%\DimalFinance\preferences.json`; financial records remain in SQLite.
+
+`PUT /api/accounts/{id}/name` changes only the account name. Opening balance/date editing and account deletion are intentionally absent from the native UI. `backend/demo.py` starts a separate temporary synthetic database and passes an `X-Dimal-Mode` value so a native client configured for demo mode cannot accidentally write to the normal API. This mode header is a safety guard, not authentication.
+
 ## Target production layout
 Flutter Windows/iOS client -> HTTPS FastAPI -> PostgreSQL with Alembic migrations. Authentication (OIDC/PKCE or a reviewed session design), user-scoped access controls at every query, secure storage on device, encrypted transport, restricted network, secret manager, audit trail, recovery and restore tests. Separate background worker for bank sync/scheduled events; n8n may handle non-sensitive notifications but never bypass backend authorization. Azure deployment after owner approves costs, region and security review. Build iOS/watchOS on macOS/Xcode or approved CI with signing; no assumption that Windows can build IPA.
 
