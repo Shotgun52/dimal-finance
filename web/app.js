@@ -383,6 +383,8 @@ async function refresh(message = '') {
     const previousGoal = document.activeElement.dataset.goalId;
     state = overview;
     renderOverview();
+    if (!$("reportDay").value) $("reportDay").value = today();
+    void loadReport();
     if (previousGoal) {
       $('goalList').querySelector('[data-goal-id="' + previousGoal + '"]')?.focus({ preventScroll: true });
     }
@@ -781,3 +783,60 @@ $('month').addEventListener('change', () => {
 
 $('month').value = localDay().slice(0, 7);
 refresh();
+
+let reportSequence = 0;
+const reportDate = iso => iso.split('-').reverse().join('.');
+const reportRange = p => reportDate(p.start) + ' – ' + reportDate(p.end);
+
+async function loadReport() {
+  const requestId = ++reportSequence;
+  const body = $('reportBody');
+  const date = $('reportDay');
+  if (!date.checkValidity()) {
+    body.textContent = 'Укажите дату внутри нужного периода.';
+    return;
+  }
+  body.textContent = 'Загружаем отчёт…';
+  try {
+    const params = new URLSearchParams({ period: $('reportPeriod').value, day: date.value });
+    const { current, previous, currency } = await api('report?' + params);
+    if (requestId !== reportSequence) return;
+    if (currency !== 'EUR') throw Error('Валюта отчёта не поддерживается.');
+    const content = document.createDocumentFragment();
+    content.append(element('p', reportRange(current) + ' · Операций: ' + current.count));
+    if (!current.count) content.append(element('p', 'Доходов и расходов за этот период нет.', 'empty'));
+    const table = element('table', '', 'cash-report');
+    table.append(element('caption', 'Предыдущий период: ' + reportRange(previous)));
+    const header = table.createTHead().insertRow();
+    for (const label of ['Показатель', 'Выбрано', 'Ранее', 'Разница']) header.append(element('th', label));
+    const rows = table.createTBody();
+    for (const [label, key] of [['Доходы','income_cents'], ['Расходы','expense_cents'], ['Чистый поток','net_cents']]) {
+      const row = rows.insertRow();
+      const delta = minorUnits(current[key]) - minorUnits(previous[key]);
+      row.append(element('th', label), element('td', euro(current[key])), element('td', euro(previous[key])),
+        element('td', (delta > 0n ? '+' : '') + euro(delta)));
+    }
+    const wrap = element('div', '', 'report-scroll');
+    wrap.tabIndex = 0;
+    wrap.append(table);
+    content.append(wrap, element('p', 'Резерв 20% от доходов: ' + euro(current.reserve_suggestion_cents) + ' · рекомендация без перевода денег.'));
+    for (const kind of ['expense', 'income']) {
+      const entries = current.breakdown[kind];
+      if (!entries.length) continue;
+      content.append(element('h3', kind === 'expense' ? 'Статьи расходов' : 'Источники дохода'));
+      for (const item of entries) {
+        const line = element('div', '', 'line');
+        line.append(element('span', categoryLabel(item.category)), element('strong', euro(item.amount_cents), 'money'));
+        content.append(line);
+      }
+    }
+    body.replaceChildren(content);
+  } catch {
+    if (requestId !== reportSequence) return;
+    const retry = element('button', 'Повторить', 'secondary');
+    retry.addEventListener('click', loadReport);
+    body.replaceChildren(element('p', 'Не удалось получить отчёт.'), retry);
+  }
+}
+$('reportPeriod').addEventListener('change', loadReport);
+$('reportDay').addEventListener('change', loadReport);
