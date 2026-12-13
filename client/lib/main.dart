@@ -8,6 +8,7 @@ import 'editor.dart';
 import 'ledger.dart';
 import 'design.dart';
 import 'overview.dart';
+import 'reports.dart';
 
 File? preferences;
 void main(List<String> args) {
@@ -373,6 +374,22 @@ class _FinanceAppState extends State<FinanceApp> {
                                         ],
                                       ),
                                     ),
+                                    if (section == 0)
+                                      Padding(
+                                        padding: const EdgeInsets.only(bottom: 12),
+                                        child: OutlinedButton.icon(
+                                          onPressed: () => showDialog<void>(
+                                            context: context,
+                                            builder: (_) => CashReport(
+                                              ru: ru,
+                                              anchor: data.today ?? '${data.month}-01',
+                                              send: widget.send,
+                                            ),
+                                          ),
+                                          icon: const Icon(Icons.bar_chart),
+                                          label: Text(ru ? 'Отчёты' : 'Reports'),
+                                        ),
+                                      ),
                                     AnimatedSwitcher(
                                       duration: const Duration(
                                         milliseconds: 200,
