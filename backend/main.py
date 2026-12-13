@@ -324,6 +324,19 @@ def create_app(db_path=None, *, demo=False):
         response.headers['Referrer-Policy']='no-referrer'
         response.headers['Content-Security-Policy']="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         return response
+    @app.get('/api/report')
+    def financial_report(period: Literal['week', 'month', 'year'], day: str | None = None):
+        from backend.reports import report
+        try:
+            anchor = local_today() if day is None else iso_day(day)
+            if not 2 <= anchor.year <= 9998:
+                raise ValueError
+        except ValueError:
+            raise HTTPException(422, 'Invalid report date') from None
+        with db() as c:
+            c.execute('BEGIN')
+            return report(c, anchor, period, api_cents)
+
     @app.get('/api/state')
     def state(month: str | None = None, include_entries: bool = True):
         today = local_today().isoformat()
