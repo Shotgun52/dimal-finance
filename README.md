@@ -4,7 +4,7 @@
 
 A privacy-first personal finance prototype built around a deterministic, auditable ledger.
 FastAPI and SQLite provide a local API; the same API serves a responsive web dashboard and a
-native Flutter Windows client. Current version: **v0.4**.
+native Flutter Windows client. Stable version: **v0.4**. This branch previews **v0.5** reporting.
 
 > **Status:** local, single-user prototype for a trusted machine. This is not a production
 > banking application: there is no authentication, no encryption at rest, no cloud
@@ -229,3 +229,17 @@ opening-balance editing in the native UI, no native goals view, and no iOS/macOS
 
 No license has been selected yet. All rights remain with the author; please ask before reusing
 the code outside review of this portfolio.
+
+## v0.5 preview — cash flow reports
+
+In the Windows overview, open Reports and choose Week, Month or Year. Navigate
+with Previous, Next and Today. On the Russian web dashboard open Отчёты and
+choose a date within the desired period. The report date is independent of the
+transaction list. Start the updated backend before using either client.
+
+`GET /api/report?period=week&day=2025-01-01` accepts week, month or year
+and an optional ISO ledger day (defaults to today in Europe/Vilnius). Weeks
+start on Monday. It compares all recorded activity in the selected calendar
+period against the full preceding period, even when the current period is
+incomplete. Totals exclude transfers, opening balances and voided entries.
+The reserve is a suggestion only. No schema or backup changes are needed.
