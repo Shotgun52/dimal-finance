@@ -304,3 +304,13 @@ dialog::backdrop { background: #060a11d9; }
   .entry .actions button { padding-inline: 7px; }
   .backup-actions, .sectionhead { gap: 8px; }
 }
+
+#reports .sectionhead { flex-wrap: wrap; }
+#reports label { max-width: 100%; }
+#reports select, #reports input { width: auto; max-width: 100%; }
+.report-scroll { overflow-x: auto; }
+.cash-report { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cash-report caption { color: var(--muted); text-align: left; }
+.cash-report :is(th,td) { text-align: right; white-space: nowrap; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+.cash-report th:first-child { text-align: left; padding-left: 0; }
+.cash-report tbody tr:last-child { color: var(--accent); }
