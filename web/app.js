@@ -824,10 +824,17 @@ async function loadReport() {
       const entries = current.breakdown[kind];
       if (!entries.length) continue;
       content.append(element('h3', kind === 'expense' ? 'Статьи расходов' : 'Источники дохода'));
+      const total = minorUnits(current[kind + '_cents']);
       for (const item of entries) {
+        const value = minorUnits(item.amount_cents);
+        const tenths = (value * 1000n + total / 2n) / total;
+        const percent = tenths / 10n + ',' + tenths % 10n + '%';
+        const label = categoryLabel(item.category);
         const line = element('div', '', 'line');
-        line.append(element('span', categoryLabel(item.category)), element('strong', euro(item.amount_cents), 'money'));
-        content.append(line);
+        line.append(element('span', label + ' · ' + percent), element('strong', euro(value), 'money'));
+        const bar = progress(tenths, 1000, label + ' · ' + percent);
+        bar.className = 'share-' + kind;
+        content.append(line, bar);
       }
     }
     body.replaceChildren(content);
